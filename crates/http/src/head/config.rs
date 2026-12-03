@@ -16,7 +16,7 @@ pub struct HeadConfig {
     pub(super) defaults: Head,
     errors: Head,
     statuses: HashMap<StatusCode, Head>,
-    inertia_prop: String,
+    inertia_prop: Option<String>,
 }
 
 impl Default for HeadConfig {
@@ -25,7 +25,7 @@ impl Default for HeadConfig {
             defaults: Head::new(),
             errors: Head::new(),
             statuses: HashMap::new(),
-            inertia_prop: "head".to_owned(),
+            inertia_prop: Some("head".to_owned()),
         }
     }
 }
@@ -69,7 +69,16 @@ impl HeadConfig {
     /// A page or shared prop with this name fails the request with a `500`, because the client
     /// adds the prop's strings to the document head as HTML.
     pub fn inertia_prop(&mut self, name: impl Into<String>) -> &mut Self {
-        self.inertia_prop = name.into();
+        self.inertia_prop = Some(name.into());
+        self
+    }
+
+    /// Stops sharing the head as an Inertia prop, for an application whose client doesn't enable
+    /// `serverHead`, such as one that manages the head with Inertia's `<Head>` component. The root
+    /// view still renders the head on a page's first visit, but the client no longer updates it
+    /// as users navigate, and a test's `assert_head` can only read first visits.
+    pub fn without_inertia_prop(&mut self) -> &mut Self {
+        self.inertia_prop = None;
         self
     }
 
@@ -91,12 +100,12 @@ impl HeadConfig {
 ///
 /// The `laravel` crate doesn't export this trait, so applications can't call these methods.
 pub trait HeadConfigInternals {
-    /// The name of the Inertia prop that carries the head.
-    fn inertia_prop_name(&self) -> &str;
+    /// The name of the Inertia prop that carries the head, or `None` when the head isn't shared.
+    fn inertia_prop_name(&self) -> Option<&str>;
 }
 
 impl HeadConfigInternals for HeadConfig {
-    fn inertia_prop_name(&self) -> &str {
-        &self.inertia_prop
+    fn inertia_prop_name(&self) -> Option<&str> {
+        self.inertia_prop.as_deref()
     }
 }

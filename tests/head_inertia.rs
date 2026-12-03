@@ -154,7 +154,8 @@ async fn a_prop_named_like_the_head_prop_fails_the_page() {
                 Some(
                     format!(
                         "{prop} would replace the head that Laravel shares as the Inertia prop `head`: \
-                         rename it, or give the head another prop name with `HeadConfig::inertia_prop`"
+                         rename it, give the head another prop name with `HeadConfig::inertia_prop`, or stop sharing it \
+                         with `HeadConfig::without_inertia_prop`"
                     )
                     .as_str()
                 ),
@@ -256,6 +257,54 @@ async fn the_prop_can_be_renamed() {
         .assert_inertia()
         .equals("_head", DASHBOARD_HEAD)
         .missing("head");
+}
+
+fn app_without_the_prop(name: &str) -> (TempDir, Application) {
+    let root = TempDir::with_files(
+        &format!("head-inertia-{name}"),
+        &[("resources/views/app.html", ROOT_VIEW)],
+    );
+    let app = configure(&root, false)
+        .with_head(|head, _| {
+            head.without_inertia_prop();
+        })
+        .create();
+
+    (root, app)
+}
+
+#[tokio::test]
+async fn the_prop_can_be_turned_off_and_the_root_view_still_renders_the_head() {
+    let (_root, app) = app_without_the_prop("off");
+
+    app.get("/dashboard")
+        .header("x-inertia", "true")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("greeting", "Hello")
+        .missing("head");
+    app.get("/table")
+        .header("x-inertia", "true")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("head", ["Name", "<img src=x onerror=alert(1)>"]);
+
+    let html = app.get("/dashboard").await.assert_ok().text();
+    assert!(
+        html.starts_with(&format!("<html><head>{}</head>", DASHBOARD_HEAD.join("\n"))),
+        "{html}"
+    );
+    app.get("/dashboard").await.assert_head().title("Dashboard · Laravel");
+}
+
+#[tokio::test]
+#[should_panic(expected = "the application doesn't share it (`HeadConfig::without_inertia_prop`)")]
+async fn head_assertions_on_inertia_visits_explain_a_prop_that_is_turned_off() {
+    let (_root, app) = app_without_the_prop("off-assertion");
+
+    app.get("/dashboard").header("x-inertia", "true").await.assert_head();
 }
 
 #[tokio::test]

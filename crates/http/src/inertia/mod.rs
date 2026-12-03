@@ -778,9 +778,15 @@ impl<M: Middleware> crate::http::Middleware for Handle<M> {
 /// The head prop is added after every other prop. A page or shared prop with the same name fails
 /// the render, because Inertia's client adds the head prop's strings to the document head as
 /// markup. On an error page, which `rescue` renders, the head replaces such a prop instead, so
-/// that the error page still renders.
+/// that the error page still renders. An application that turned the prop off shares nothing.
 fn share_head(inertia: &::inertia::Inertia, context: &Context, rescue: bool) {
-    let name = context.part::<crate::head::HeadConfig>().inertia_prop_name().to_owned();
+    let Some(name) = context
+        .part::<crate::head::HeadConfig>()
+        .inertia_prop_name()
+        .map(str::to_owned)
+    else {
+        return;
+    };
 
     inertia.before_render(move |shared, page| {
         if !rescue {
@@ -809,7 +815,8 @@ fn guard_head_prop<'a>(name: &str, kind: &str, mut keys: impl Iterator<Item = &'
 
     Err(PropError::new(anyhow::anyhow!(
         "the {kind} prop `{key}` would replace the head that Laravel shares as the Inertia prop `{name}`: \
-         rename it, or give the head another prop name with `HeadConfig::inertia_prop`"
+         rename it, give the head another prop name with `HeadConfig::inertia_prop`, or stop sharing it \
+         with `HeadConfig::without_inertia_prop`"
     )))
 }
 

@@ -1301,12 +1301,19 @@ impl TestResponse {
     /// # Panics
     ///
     /// Panics when the response is neither an HTML document nor an Inertia page, or when an Inertia
-    /// visit's page has no head prop.
+    /// visit's page has no head prop, such as when the application stopped sharing it with
+    /// [`HeadConfig::without_inertia_prop`](crate::head::HeadConfig::without_inertia_prop).
     #[track_caller]
     pub fn assert_head(&self) -> crate::head::AssertableHead {
         #[cfg(feature = "inertia")]
         if self.header("x-inertia").is_some() {
-            let name = self.application.head().inertia_prop_name();
+            let Some(name) = self.application.head().inertia_prop_name() else {
+                panic!(
+                    "expected the head in an Inertia prop, but the application doesn't share it \
+                     (`HeadConfig::without_inertia_prop`), so assert on a first visit instead\n\n{}",
+                    self.summary()
+                );
+            };
             let json = self.json();
             let elements: Option<Vec<&str>> = json["props"][name]
                 .as_array()

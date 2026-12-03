@@ -74,6 +74,15 @@ Leave out Inertia's client-side `title` callback, because Laravel already applie
 
 A [partial reload](inertia.md#lazy-deferred-and-other-props), such as `router.reload({ only: ['reviews'] })`, omits the `head` prop so the page keeps its existing head tags while refreshing other props.
 
+If your client doesn't enable `serverHead`, such as when it manages the head with Inertia's `<Head>` component, stop sending the prop with `without_inertia_prop` inside `with_head` in `src/app.rs`. The root view still renders the head on each page's first visit, and your pages may use a prop named `head` for their own data:
+
+```rust
+Application::configure()
+    .with_head(|head, _| {
+        head.without_inertia_prop();
+    })
+```
+
 <a name="setting-defaults"></a>
 ## Setting defaults
 
@@ -365,7 +374,7 @@ Omit empty fields rather than passing empty strings or `None`. In [debug mode](c
 <a name="testing-the-head"></a>
 ## Testing the head
 
-In your [HTTP tests](testing.md#making-requests), call `assert_head()` on a response to inspect either the `<head>` of an HTML view or the `head` prop of an Inertia page with the same assertions:
+In your [HTTP tests](testing.md#making-requests), call `assert_head()` on a response to inspect either the `<head>` of an HTML view or the `head` prop of an Inertia page with the same assertions. If your application turns the prop off with `without_inertia_prop`, assert on a page's first visit, which renders the head in the root view:
 
 ```rust
 use laravel::testing::prelude::*;
